@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One Piece Editing Office HQ — Isometric Studio & Live Feed</title>
+  <style>
+    :root {
+      --bg-outer: #0d1017;
+      --bg-panel: #141923;
+      --bg-card: #1b2230;
+      --bg-card-2: #222b3d;
+      --border: #2c374d;
+      --text: #eef2f7;
+      --muted: #9aa7bd;
+      --accent: #38bdf8;
+      --accent-2: #f59e0b;
+      --ok: #22c55e;
+      --warn: #eab308;
+      --danger: #ef4444;
+      --wood-1: #b88354;
+      --wood-2: #a57044;
+      --wood-3: #926037;
+      --wall-left: #293246;
+      --wall-right: #1f2738;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-outer);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 16px;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      color: #fff;
+      font-size: 15px;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.25);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand p {
+      margin: 1px 0 0;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    select, input, button {
+      font-family: inherit;
+      font-size: 12px;
+      color: var(--text);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 10px;
+      outline: none;
+    }
+
+    select:focus, input:focus {
+      border-color: var(--accent);
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--bg-card-2);
+      border-color: #415273;
+    }
+
+    button:active { transform: scale(0.98); }
+
+    button.primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    button.primary:hover { background: #0369a1; }
+
+    button.gold {
+      background: #b45309;
+      border-color: #f59e0b;
+      color: #fff;
+    }
+
+    button.gold:hover { background: #92400e; }
+
+    /* Main Split Layout (Left Isometric Office + Right Live Feed & Inspector) */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 410px;
+      min-height: 0;
+    }
+
+    @media (max-width: 1050px) {
+      body { height: auto; overflow: auto; }
+      .workspace { grid-template-columns: 1fr; }
+      .right-pane { max-height: none; border-left: none; border-top: 1px solid var(--border); }
+    }
+
+    /* Left Isometric Office Pane */
+    .office-pane {
+      position: relative;
+      background: radial-gradient(circle at 50% 35%, #1c2436 0%, #0f141e 75%);
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+
+    .iso-stage-wrap {
+      position: relative;
+      width: 980px;
+      height: 640px;
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    svg.iso-room {
+      width: 100%;
+      height: 100%;
+      display: block;
+      filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.55));
+    }
+
+    /* Floating Interactive Characters & Speech Bubbles */
+    .char-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .char-token {
+      position: absolute;
+      transform: translate(-50%, -78%);
+      pointer-events: auto;
+      cursor: grab;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: filter 0.15s ease;
+    }
+
+    .char-token:hover {
+      filter: brightness(1.12);
+      z-index: 25;
+    }
+
+    .char-token.dragging {
+      cursor: grabbing;
+      z-index: 60;
+      transform: translate(-50%, -82%) scale(1.06);
+    }
+
+    .char-token.selected .char-avatar-box {
+      box-shadow: 0 0 0 2px #38bdf8, 0 8px 18px rgba(56, 189, 248, 0.35);
+    }
+
+    .speech-bubble {
+      position: relative;
+      max-width: 175px;
+      background: rgba(15, 23, 42, 0.96);
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 9px;
+      padding: 5px 8px;
+      font-size: 10.5px;
+      line-height: 1.3;
+      margin-bottom: 4px;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.45);
+      pointer-events: none;
+      text-align: center;
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.16s ease, transform 0.16s ease;
+    }
+
+    .speech-bubble.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .speech-bubble::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: #475569;
+    }
+
+    .char-avatar-box {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 11px;
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.78);
+      box-shadow: 0 6px 12px rgba(0, 0, 0, 0.45);
+      position: relative;
+      image-rendering: pixelated;
+    }
+
+    .status-dot {
+      position: absolute;
+      right: -3px;
+      bottom: -3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid #0f172a;
+      background: var(--ok);
+    }
+
+    .status-dot.busy { background: var(--accent-2); }
+    .status-dot.chill { background: var(--accent); }
+
+    .char-tag {
+      margin-top: 3px;
+      background: rgba(13, 17, 23, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 5px;
+      padding: 1px 5px;
+      font-size: 9.5px;
+      font-weight: 600;
+      color: #e2e8f0;
+      white-space: nowrap;
+      max-width: 115px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .office-hint {
+      position: absolute;
+      left: 14px;
+      bottom: 12px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      backdrop-filter: blur(6px);
+    }
+
+    /* Right Panel: Slack/Discord Style Team Feed + Tabs */
+    .right-pane {
+      background: var(--bg-panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+
+    .channel-header {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .channel-title {
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .channel-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-bottom: 1px solid var(--border);
+      background: #111620;
+    }
+
+    .tab-btn {
+      border: none;
+      border-radius: 0;
+      background: transparent;
+      padding: 9px 6px;
+      font-size: 11.5px;
+      color: var(--muted);
+      border-bottom: 2px solid transparent;
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+      border-bottom-color: var(--accent);
+      background: rgba(56, 189, 248, 0.06);
+    }
+
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-content.active {
+      display: flex;
+    }
+
+    /* Feed Messages */
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .feed-item {
+      display: flex;
+      gap: 9px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      cursor: pointer;
+    }
+
+    .feed-item:hover {
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .feed-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: grid;
+      place-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      color: #fff;
+      flex-shrink: 0;
+    }
+
+    .feed-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .feed-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11.5px;
+    }
+
+    .feed-name { font-weight: 700; }
+    .feed-role-pill {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+    }
+
+    .feed-time {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .feed-text {
+      margin-top: 3px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #dbe4f0;
+      word-break: break-word;
+    }
+
+    .composer {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      background: #111620;
+      display: flex;
+      gap: 8px;
+    }
+
+    .composer input {
+      flex: 1;
+    }
+
+    /* Staff Inspector Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 11px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 700;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 99px;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.3);
+    }
+
+    .badge.gold {
+      background: rgba(245, 158, 11, 0.15);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .badge.ok {
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .kv {
+      display: grid;
+      grid-template-columns: 95px 1fr;
+      gap: 5px 8px;
+      font-size: 11.5px;
+      margin-bottom: 8px;
+    }
+
+    .kv span:nth-child(odd) { color: var(--muted); }
+
+    .app-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .app-link-btn {
+      text-decoration: none;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: var(--bg-card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .app-link-btn:hover {
+      border-color: var(--accent);
+      color: #7dd3fc;
+    }
+
+    .prompt-box {
+      width: 100%;
+      min-height: 76px;
+      background: #0d121b;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 8px;
+      font-size: 11.5px;
+      color: #e2e8f0;
+      resize: vertical;
+      margin-top: 6px;
+    }
+
+    .row-flex {
+      display: flex;
+      gap: 7px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px;
+    }
+
+    .stat-label { font-size: 10.5px; color: var(--muted); }
+    .stat-val { font-size: 15px; font-weight: 800; margin-top: 2px; }
+
+    .list-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      border-radius: 7px;
+      background: #121824;
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      font-size: 11.5px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div class="brand-badge">OP</div>
+      <div>
+        <h1>One Piece Editing Office HQ</h1>
+        <p>Isometric Studio &amp; Live Crew Feed • Bos: Monkey D. Luffy • 24 Watak Tersusun</p>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <select id="projectSelect" title="Projek video aktif"></select>
+      <select id="zoneFilter" title="Tapis zon/bilik">
+        <option value="all">Semua Bilik &amp; Zon</option>
+        <option value="boss">Bilik Bos (Luffy)</option>
+        <option value="meeting">Bilik Meeting</option>
+        <option value="editing">Ruang Editing &amp; Crew</option>
+        <option value="pool-room">Bilik Main Pool</option>
+        <option value="swimming">Kolam Renang Santai</option>
+        <option value="finance">Bilik Monetize &amp; Duit</option>
+      </select>
+      <button id="btnAutoTick" class="primary" title="Simulasi aktiviti kru automatik">Auto Work: ON</button>
+      <button id="btnResetLayout" title="Kembalikan semua staf ke meja asal">Susun Semula</button>
+      <button id="btnSaveLayout" class="gold" title="Simpan posisi staf">Simpan Posisi</button>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- Left: Isometric Pixel/Game-Sim Office -->
+    <div class="office-pane">
+      <div class="iso-stage-wrap" id="isoStage">
+        <svg class="iso-room" viewBox="0 0 980 640" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="plankPat" width="36" height="18" patternUnits="userSpaceOnUse" patternTransform="rotate(26)">
+              <rect width="36" height="18" fill="#b78252" />
+              <line x1="0" y1="18" x2="36" y2="18" stroke="#966439" stroke-width="1.2" />
+              <line x1="18" y1="0" x2="18" y2="18" stroke="#966439" stroke-width="1" />
+            </pattern>
+            <linearGradient id="poolWater" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#38bdf8" />
+              <stop offset="100%" stop-color="#0284c7" />
+            </linearGradient>
+            <linearGradient id="glassWin" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.45" />
+              <stop offset="100%" stop-color="#312e81" stop-opacity="0.35" />
+            </linearGradient>
+          </defs>
+
+          <!-- Outer Isometric Floor Slab -->
+          <polygon points="490,72 910,282 490,565 70,282" fill="#0b0f17" opacity="0.75" transform="translate(0,12)" />
+          <polygon points="490,62 910,272 490,555 70,272" fill="url(#plankPat)" stroke="#5c3d22" stroke-width="3" />
+
+          <!-- Back-Left Wall (Glass City View) -->
+          <polygon points="70,272 490,62 490,152 70,362" fill="var(--wall-left)" stroke="#3d4b69" stroke-width="2" />
+          <!-- Back-Right Wall -->
+          <polygon points="490,62 910,272 910,362 490,152" fill="var(--wall-right)" stroke="#3d4b69" stroke-width="2" />
+
+          <!-- Large Windows along Left Wall -->
+          <polygon points="108,266 178,231 178,301 108,336" fill="url(#glassWin)" stroke="#94a3b8" stroke-width="2" />
+          <polygon points="192,224 262,189 262,259 192,294" fill="url(#glassWin)" stroke="#94a3b8" stroke-width="2" />
+          <polygon points="276,182 346,147 346,217 276,252" fill="url(#glassWin)" stroke="#94a3b8" stroke-width="2" />
+          <polygon points="360,140 430,105 430,175 360,210" fill="url(#glassWin)" stroke="#94a3b8" stroke-width="2" />
+
+          <!-- Room Dividers & Zone Labels on Floor -->
+          <!-- 1. Bilik Bos (Top-Left) -->
+          <polygon points="145,255 310,172 420,227 255,310" fill="rgba(245,158,11,0.12)" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,4" />
+          <text x="235" y="216" fill="#fde68a" font-size="11" font-weight="700" transform="rotate(-26 235 216)">BILIK BOS (LUFFY)</text>
+
+          <!-- 2. Bilik Meeting (Top-Right) -->
+          <polygon points="545,165 775,280 655,340 425,225" fill="rgba(56,189,248,0.12)" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="5,4" />
+          <text x="565" y="220" fill="#bae6fd" font-size="11" font-weight="700" transform="rotate(26 565 220)">BILIK MEETING</text>
+          <!-- Meeting Table -->
+          <polygon points="595,222 685,267 645,287 555,242" fill="#6b4423" stroke="#3e2612" stroke-width="2" />
+
+          <!-- 3. Bilik Main Pool (Mid-Right) -->
+          <polygon points="685,295 835,370 725,425 575,350" fill="rgba(34,197,94,0.12)" stroke="#22c55e" stroke-width="1.5" stroke-dasharray="5,4" />
+          <text x="705" y="348" fill="#bbf7d0" font-size="11" font-weight="700" transform="rotate(26 705 348)">BILIK MAIN POOL</text>
+          <!-- Pool Table (Green Felt) -->
+          <polygon points="675,348 755,388 730,400 650,360" fill="#15803d" stroke="#5c3d22" stroke-width="3" />
+
+          <!-- 4. Kolam Renang Santai (Bottom-Right) -->
+          <polygon points="565,378 710,450 560,525 415,453" fill="rgba(56,189,248,0.15)" stroke="#0ea5e9" stroke-width="1.5" />
+          <polygon points="555,392 678,453 565,509 442,448" fill="url(#poolWater)" stroke="#e0f2fe" stroke-width="2.5" />
+          <text x="515" y="455" fill="#ffffff" font-size="11" font-weight="800" transform="rotate(26 515 455)">KOLAM RENANG</text>
+
+          <!-- 5. Bilik Monetize & Duit (Bottom-Left) -->
+          <polygon points="155,332 285,397 215,432 85,367" fill="rgba(168,85,247,0.14)" stroke="#a855f7" stroke-width="1.5" stroke-dasharray="5,4" />
+          <text x="135" y="378" fill="#e9d5ff" font-size="10.5" font-weight="700" transform="rotate(26 135 378)">MONETIZE &amp; DUIT</text>
+
+          <!-- 6. Ruang Editing & Crew (Center Grid) -->
+          <polygon points="315,265 535,375 405,440 185,330" fill="rgba(255,255,255,0.05)" stroke="#cbd5e1" stroke-width="1.2" stroke-dasharray="4,4" />
+          <text x="345" y="328" fill="#f1f5f9" font-size="11" font-weight="700" transform="rotate(26 345 328)">RUANG EDITING &amp; CREW</text>
+
+          <!-- Decorative Potted Plants & Water Cooler -->
+          <g transform="translate(465,120)">
+            <polygon points="-10,12 10,12 7,28 -7,28" fill="#9a3412" />
+            <circle cx="0" cy="6" r="13" fill="#22c55e" />
+            <circle cx="-8" cy="10" r="9" fill="#16a34a" />
+            <circle cx="8" cy="10" r="9" fill="#4ade80" />
+          </g>
+          <g transform="translate(80,295)">
+            <polygon points="-10,12 10,12 7,28 -7,28" fill="#9a3412" />
+            <circle cx="0" cy="6" r="13" fill="#22c55e" />
+          </g>
+          <g transform="translate(490,535)">
+            <polygon points="-10,12 10,12 7,28 -7,28" fill="#9a3412" />
+            <circle cx="0" cy="6" r="13" fill="#22c55e" />
+          </g>
+
+          <!-- Neat Isometric Desks for the 24 Staff (Rendered dynamically via JS) -->
+          <g id="desksGroup"></g>
+        </svg>
+
+        <!-- Interactive Draggable Characters -->
+        <div class="char-layer" id="charLayer"></div>
+      </div>
+
+      <div class="office-hint">
+        Klik watak untuk dengar dialog &amp; lihat tugasan • <strong>Drag</strong> watak ke mana-mana bilik atau kolam • Tekan <strong>Susun Semula</strong> untuk kemaskan semula.
+      </div>
+    </div>
+
+    <!-- Right: Live Team Feed + Staff/Prompt + Projects/Revenue -->
+    <div class="right-pane">
+      <div class="channel-header">
+        <div>
+          <div class="channel-title"># editing-office <span class="badge ok">24 Crew Online</span></div>
+          <div class="channel-sub" id="activeProjectBanner">Projek: —</div>
+        </div>
+        <button id="btnPingCrew" title="Minta kru lapor status terkini">Minta Lapor</button>
+      </div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="feed">Live Feed</button>
+        <button class="tab-btn" data-tab="staff">Staf &amp; AI</button>
+        <button class="tab-btn" data-tab="money">Projek &amp; Duit</button>
+      </div>
+
+      <!-- Tab 1: Live Feed -->
+      <div class="tab-content active" id="tab-feed">
+        <div class="feed-list" id="feedList"></div>
+      </div>
+
+      <!-- Tab 2: Selected Staff & AI Prompt -->
+      <div class="tab-content" id="tab-staff">
+        <div class="card" id="staffCard"></div>
+        <div class="card">
+          <div class="card-title">
+            <span>Jana Arahan AI untuk Staf</span>
+            <button id="btnCopyPrompt">Salin Prompt</button>
+          </div>
+          <div class="row-flex">
+            <select id="aiToolSelect">
+              <option value="Claude">Claude</option>
+              <option value="ChatGPT">ChatGPT</option>
+              <option value="Gemini">Gemini</option>
+            </select>
+            <button id="btnGeneratePrompt" class="primary">Jana Prompt</button>
+          </div>
+          <textarea id="promptOutput" class="prompt-box" placeholder="Klik Jana Prompt untuk hasilkan arahan ikut staf & projek aktif..."></textarea>
+        </div>
+      </div>
+
+      <!-- Tab 3: Video Projects & TikTok/YouTube Revenue -->
+      <div class="tab-content" id="tab-money">
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-label">Duit Masuk (Cleared)</div>
+            <div class="stat-val" id="totalCleared" style="color:#4ade80">RM 0.00</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">Pending Payout</div>
+            <div class="stat-val" id="totalPending" style="color:#fbbf24">RM 0.00</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Tambah Rekod Duit Masuk (TikTok / YouTube)</div>
+          <div class="row-flex">
+            <select id="revPlatform">
+              <option value="TikTok">TikTok</option>
+              <option value="YouTube">YouTube</option>
+            </select>
+            <input id="revAmount" type="number" step="0.01" placeholder="Jumlah (RM)" style="width:105px" />
+            <select id="revStatus">
+              <option value="Cleared">Cleared (Dah Masuk)</option>
+              <option value="Pending">Pending</option>
+            </select>
+            <button id="btnAddRev" class="gold">Tambah</button>
+          </div>
+          <div id="revList" style="margin-top:8px; display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Aliran Projek Video</div>
+          <div class="row-flex" style="margin-bottom:8px;">
+            <input id="newProjTitle" type="text" placeholder="Tajuk video baharu..." style="flex:1" />
+            <button id="btnAddProj" class="primary">+ Projek</button>
+          </div>
+          <div id="projList" style="display:flex; flex-direction:column; gap:6px;"></div>
+        </div>
+      </div>
+
+      <div class="composer">
+        <input id="bossMsgInput" type="text" placeholder="Beri arahan sebagai Bos (Luffy) kepada kru di #editing-office..." />
+        <button id="btnSendMsg" class="primary">Hantar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "op_editing_office_iso_v1";
+
+    // 24 Requested One Piece Characters with neat isometric coordinates & studio roles
+    const DEFAULT_CREW = [
+      // Boss
+      { id: "luffy", name: "Monkey D. Luffy", short: "Luffy (Bos)", group: "Straw Hat / Bos", zone: "boss", role: "Bos & Studio Founder", ai: "Claude", app: "Gmail", x: 245, y: 245, color: "#ef4444", lines: ["Aku nak video hari ni meletup! Siapa dah siap edit?", "Daging dah habis ke? Lepas siap 3 video kita lepak kolam!", "Semua kru, bergerak ikut pelan!"] },
+      // Straw Hat Crew
+      { id: "zoro", name: "Roronoa Zoro", short: "Zoro", group: "Straw Hat", zone: "editing", role: "Lead Video Editor", ai: "Claude", app: "Drive", x: 345, y: 295, color: "#16a34a", lines: ["Cut aku tajam macam pedang Wado. Tiada frame sia-sia.", "Jangan kacau aku masa render 4K.", "Aku tak sesat—timeline ni yang panjang sangat."] },
+      { id: "nami", name: "Nami", short: "Nami", group: "Straw Hat", zone: "finance", role: "Duit Masuk & Payout Tracker", ai: "ChatGPT", app: "Drive", x: 185, y: 375, color: "#f97316", lines: ["RPM YouTube naik sikit hari ni, duit TikTok pun dah mula masuk!", "Siapa lambat upload, aku potong elaun!", "Graf pendapatan mesti sentiasa menaik, baru syok."] },
+      { id: "usopp", name: "Usopp", short: "Usopp", group: "Straw Hat", zone: "editing", role: "Hook & Thumbnail Sniper", ai: "ChatGPT", app: "Canva", x: 385, y: 315, color: "#ca8a04", lines: ["3 saat pertama mesti tembak tepat mata penonton!", "Thumbnail ni aku reka dengan 8,000 keberanian!"] },
+      { id: "sanji", name: "Vinsmoke Sanji", short: "Sanji", group: "Straw Hat", zone: "editing", role: "Color Grading & Mood Chef", ai: "Claude", app: "Canva", x: 425, y: 335, color: "#eab308", lines: ["Grading mesti seimbang macam hidangan bertaraf bintang.", "Untuk Nami-san, warna cerah dan hangat sentiasa."] },
+      { id: "chopper", name: "Tony Tony Chopper", short: "Chopper", group: "Straw Hat", zone: "editing", role: "Voiceover & Audio Polish", ai: "ChatGPT", app: "Drive", x: 325, y: 330, color: "#ec4899", lines: ["Suara VO dah bersih, tak sumbang dan tak pecah!", "Dipuji macam tu bukan buat aku gembira pun... *menari*"] },
+      { id: "robin", name: "Nico Robin", short: "Robin", group: "Straw Hat", zone: "meeting", role: "Penulis Cerita & Riset", ai: "Claude", app: "Drive", x: 585, y: 215, color: "#7c3aed", lines: ["Fakta cerita dah disemak. Plot twist ni mesti buat orang tahan nafas.", "Menarik... sudut penceritaan ni ada potensi viral."] },
+      { id: "franky", name: "Franky", short: "Franky", group: "Straw Hat", zone: "editing", role: "Ready Vault & Video Siap", ai: "ChatGPT", app: "Drive", x: 365, y: 350, color: "#0284c7", lines: ["SUUUUPER! Folder video siap dah disusun kemas dan padat!", "Fail eksport semua berkualiti tinggi, tiada cacat!"] },
+      { id: "brook", name: "Brook", short: "Brook", group: "Straw Hat", zone: "editing", role: "SFX, BGM & Rhythm Sync", ai: "ChatGPT", app: "YouTube", x: 405, y: 370, color: "#64748b", lines: ["Beat muzik kena ngam dengan beat jantung! Yohohoho!", "Walaupun aku tak ada mata nak tengok monitor, telinga aku tajam!"] },
+      { id: "jinbe", name: "Jinbe", short: "Jinbe", group: "Straw Hat", zone: "meeting", role: "Ops Manager (Pengurus Staf)", ai: "Claude", app: "Gmail", x: 645, y: 245, color: "#0369a1", lines: ["Jadual semua kru terkawal. Tiada siapa tertinggal tugasan.", "Tenang dan tersusun—itu kunci studio kekal konsisten."] },
+
+      // Four Emperors (Yonko)
+      { id: "shanks", name: "Shanks", short: "Shanks", group: "Yonko", zone: "swimming", role: "YouTube Uploader & Strategy", ai: "Claude", app: "YouTube", x: 525, y: 430, color: "#dc2626", lines: ["Tajuk dan thumbnail YouTube ni tenang tapi padu.", "Jom minum dulu sementara video tengah proses!"] },
+      { id: "blackbeard", name: "Blackbeard (Marshall D. Teach)", short: "Blackbeard", group: "Yonko", zone: "finance", role: "Monetize & Growth Specialist", ai: "ChatGPT", app: "YouTube", x: 235, y: 400, color: "#334155", lines: ["Zehahahaha! Semua aliran monetize kita kumpul sekali!", "Peluang viral gelap pun kita sedut masuk!"] },
+      { id: "buggy", name: "Buggy", short: "Buggy", group: "Yonko", zone: "pool-room", role: "TikTok Uploader & Trend", ai: "ChatGPT", app: "TikTok", x: 735, y: 335, color: "#e11d48", lines: ["Trending TikTok ni gemilang! Nama aku mesti menonjol!", "Jangan pandang rendah kuasa promosi aku!"] },
+
+      // Notable Allies, Rivals & Villains
+      { id: "ace", name: "Portgas D. Ace", short: "Ace", group: "Allies / Rivals", zone: "pool-room", role: "Fast Short-Form Cut", ai: "ChatGPT", app: "TikTok", x: 685, y: 365, color: "#ea580c", lines: ["Potongan pantas dan panas—terus masuk feed TikTok!", "Jangan risaukan aku, kerja ni memang laju."] },
+      { id: "sabo", name: "Sabo", short: "Sabo", group: "Allies / Rivals", zone: "meeting", role: "Pembuat Storyboard", ai: "Claude", app: "Canva", x: 615, y: 275, color: "#eab308", lines: ["Setiap panel storyboard dah disusun ikut rentak emosi.", "Kita gerak ikut strategi yang jelas."] },
+      { id: "law", name: "Trafalgar Law", short: "Law", group: "Allies / Rivals", zone: "editing", role: "Pegawai Video Akhir (Final QC)", ai: "Claude", app: "Drive", x: 445, y: 390, color: "#8b5cf6", lines: ["ROOM! Semak setiap bingkai akhir—tiada typo, tiada glitch.", "Aku benci bunyi bising masa semak fail akhir."] },
+      { id: "crocodile", name: "Crocodile", short: "Crocodile", group: "Rivals / Villains", zone: "finance", role: "Audit Hasil & Kontrak", ai: "ChatGPT", app: "Gmail", x: 145, y: 355, color: "#a16207", lines: ["Angka mesti tepat. Aku tak main-main bab duit masuk.", "Semak e-mel pembayaran dan penyata bulanan."] },
+      { id: "doflamingo", name: "Donquixote Doflamingo", short: "Doflamingo", group: "Rivals / Villains", zone: "pool-room", role: "Campaign & Retention", ai: "ChatGPT", app: "TikTok", x: 775, y: 380, color: "#db2777", lines: ["Fufufufu... tarik penonton sampai saat terakhir!", "Irama cerita kena dikawal kemas."] },
+      { id: "bigmom", name: "Big Mom", short: "Big Mom", group: "Rivals / Villains", zone: "swimming", role: "Batch Content Quota", ai: "ChatGPT", app: "Drive", x: 585, y: 465, color: "#f43f5e", lines: ["Mana stok video mingguan?! Aku nak banyak dan meriah!", "Pastikan output harian cukup sebelum rehat!"] },
+      { id: "kuma", name: "Bartholomew Kuma", short: "Kuma", group: "Allies / Rivals", zone: "editing", role: "Backup & File Archiver", ai: "Claude", app: "Drive", x: 295, y: 365, color: "#475569", lines: ["Semua fail sandaran selamat di Drive.", "Kalau nak rehat sebentar, ke mana nak pergi?"] },
+
+      // Marines & Government
+      { id: "garp", name: "Monkey D. Garp", short: "Garp", group: "Marines", zone: "pool-room", role: "Disiplin Jadual & Semakan", ai: "ChatGPT", app: "Gmail", x: 645, y: 325, color: "#1e40af", lines: ["HAHAHAHA! Jangan malas—siapkan draf sebelum main pool!", "Konsistensi tu latihan paling kuat!"] },
+      { id: "smoker", name: "Smoker", short: "Smoker", group: "Marines", zone: "meeting", role: "Semakan Hak Cipta & Policy", ai: "Claude", app: "YouTube", x: 555, y: 255, color: "#6b7280", lines: ["Asap dan polisi monetize—semak muzik & klip supaya selamat.", "Jangan ambil risiko kena strike."] },
+      { id: "kuzan", name: "Kuzan", short: "Kuzan", group: "Marines", zone: "swimming", role: "Cool-Down & Pacing Check", ai: "Claude", app: "YouTube", x: 475, y: 475, color: "#06b6d4", lines: ["Ara-ara... relaks dulu, jangan terburu-buru sangat.", "Kadang-kadang rentak perlahan pun beri kesan."] },
+      { id: "lucci", name: "Rob Lucci", short: "Rob Lucci", group: "Marines", zone: "editing", role: "Strict Quality Inspector", ai: "Claude", app: "Drive", x: 465, y: 355, color: "#1e293b", lines: ["Standard kualiti mesti ketat. Tiada kompromi.", "Hattori pun setuju fail ni perlu diperkemaskan."] }
+    ];
+
+    const APP_URLS = {
+      Canva: "https://www.canva.com/",
+      TikTok: "https://www.tiktok.com/tiktokstudio",
+      YouTube: "https://studio.youtube.com/",
+      Drive: "https://drive.google.com/",
+      Gmail: "https://mail.google.com/"
+    };
+
+    const defaultState = () => ({
+      selectedId: "luffy",
+      activeProjectId: "p1",
+      autoWork: true,
+      positions: Object.fromEntries(DEFAULT_CREW.map(c => [c.id, { x: c.x, y: c.y }])),
+      bubbleText: { luffy: "Aku nak video hari ni meletup! Siapa dah siap edit?" },
+      feed: [
+        { id: 1, charId: "jinbe", time: "08:05", text: "Semua kru dah masuk meja. Jinbe di sini—aliran skrip, edit, upload & monetize sedia." },
+        { id: 2, charId: "robin", time: "08:14", text: "Draf cerita episod pendek dah siap di Drive. Sabo boleh mula susun storyboard." },
+        { id: 3, charId: "zoro", time: "08:26", text: "Rough cut dah siap dipotong. Sanji & Usopp boleh sambung grading dan thumbnail." },
+        { id: 4, charId: "nami", time: "08:40", text: "Semakan duit masuk: rekod TikTok & YouTube dah dikemas kini dalam tab Projek & Duit." }
+      ],
+      projects: [
+        { id: "p1", title: "3 Fakta Menarik Dunia Konten AI", stage: "Editing" },
+        { id: "p2", title: "Rutin Harian Studio Automasi", stage: "Ready Vault" },
+        { id: "p3", title: "Kisah Pendek Motivasi Santai", stage: "TikTok / YT" }
+      ],
+      revenues: [
+        { id: "r1", platform: "YouTube", amount: 185.50, status: "Cleared" },
+        { id: "r2", platform: "TikTok", amount: 92.00, status: "Pending" }
+      ]
+    });
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return defaultState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...defaultState(),
+          ...parsed,
+          positions: { ...Object.fromEntries(DEFAULT_CREW.map(c => [c.id, { x: c.x, y: c.y }])), ...(parsed.positions || {}) }
+        };
+      } catch {
+        return defaultState();
+      }
+    }
+
+    let state = loadState();
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    // Draw isometric mini desks for each character's default spot
+    function renderDesks() {
+      const g = document.getElementById("desksGroup");
+      g.innerHTML = "";
+      DEFAULT_CREW.forEach((c) => {
+        if (["swimming", "pool-room"].includes(c.zone)) return;
+        const pos = state.positions[c.id] || { x: c.x, y: c.y };
+        const dx = pos.x;
+        const dy = pos.y + 10;
+        const poly = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+        poly.setAttribute("points", `${dx},${dy - 7} ${dx + 18},${dy + 2} ${dx},${dy + 11} ${dx - 18},${dy + 2}`);
+        poly.setAttribute("fill", "#5c3d22");
+        poly.setAttribute("stroke", "#2c1b0d");
+        poly.setAttribute("stroke-width", "1.2");
+        g.appendChild(poly);
+
+        // Mini monitor
+        const mon = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        mon.setAttribute("x", dx - 5);
+        mon.setAttribute("y", dy - 12);
+        mon.setAttribute("width", 10);
+        mon.setAttribute("height", 7);
+        mon.setAttribute("rx", 1.5);
+        mon.setAttribute("fill", "#38bdf8");
+        g.appendChild(mon);
+      });
+    }
+
+    // Render draggable characters with speech bubbles
+    function renderCharacters() {
+      const layer = document.getElementById("charLayer");
+      const filterZone = document.getElementById("zoneFilter").value;
+      layer.innerHTML = "";
+
+      DEFAULT_CREW.forEach((c) => {
+        if (filterZone !== "all" && c.zone !== filterZone) return;
+        const pos = state.positions[c.id] || { x: c.x, y: c.y };
+        const token = document.createElement("div");
+        token.className = "char-token" + (state.selectedId === c.id ? " selected" : "");
+        token.style.left = `${pos.x}px`;
+        token.style.top = `${pos.y}px`;
+        token.dataset.id = c.id;
+
+        const bubbleMsg = state.bubbleText[c.id];
+        const bubble = document.createElement("div");
+        bubble.className = "speech-bubble" + (bubbleMsg ? " show" : "");
+        bubble.textContent = bubbleMsg || "";
+
+        const box = document.createElement("div");
+        box.className = "char-avatar-box";
+        box.style.background = c.color;
+        box.textContent = c.short.slice(0, 2).toUpperCase();
+
+        const dot = document.createElement("span");
+        const isChill = ["swimming", "pool-room"].includes(c.zone);
+        dot.className = "status-dot" + (isChill ? " chill" : "");
+        box.appendChild(dot);
+
+        const tag = document.createElement("div");
+        tag.className = "char-tag";
+        tag.textContent = c.short;
+
+        token.appendChild(bubble);
+        token.appendChild(box);
+        token.appendChild(tag);
+
+        // Drag & Click logic
+        let moved = false;
+        let startX = 0, startY = 0, origX = pos.x, origY = pos.y;
+
+        token.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          moved = false;
+          startX = e.clientX;
+          startY = e.clientY;
+          origX = state.positions[c.id].x;
+          origY = state.positions[c.id].y;
+          token.classList.add("dragging");
+          token.setPointerCapture(e.pointerId);
+
+          const onMove = (ev) => {
+            const dx = ev.clientX - startX;
+            const dy = ev.clientY - startY;
+            if (Math.hypot(dx, dy) > 4) moved = true;
+            const nx = Math.max(75, Math.min(905, origX + dx));
+            const ny = Math.max(105, Math.min(565, origY + dy));
+            state.positions[c.id] = { x: nx, y: ny };
+            token.style.left = `${nx}px`;
+            token.style.top = `${ny}px`;
+          };
+
+          const onUp = (ev) => {
+            token.classList.remove("dragging");
+            token.releasePointerCapture(ev.pointerId);
+            token.removeEventListener("pointermove", onMove);
+            token.removeEventListener("pointerup", onUp);
+            renderDesks();
+            if (!moved) {
+              triggerCharacterSpeak(c);
+            } else {
+              saveState();
+            }
+          };
+
+          token.addEventListener("pointermove", onMove);
+          token.addEventListener("pointerup", onUp);
+        });
+
+        layer.appendChild(token);
+      });
+    }
+
+    function triggerCharacterSpeak(c) {
+      state.selectedId = c.id;
+      const line = c.lines[Math.floor(Math.random() * c.lines.length)];
+      state.bubbleText[c.id] = line;
+      pushFeed(c.id, line);
+      saveState();
+      renderCharacters();
+      renderStaffInspector();
+    }
+
+    function pushFeed(charId, text) {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      state.feed.unshift({
+        id: Date.now() + Math.random(),
+        charId,
+        time: `${hh}:${mm}`,
+        text
+      });
+      state.feed = state.feed.slice(0, 60);
+      renderFeed();
+    }
+
+    function renderFeed() {
+      const list = document.getElementById("feedList");
+      list.innerHTML = "";
+      state.feed.forEach((m) => {
+        const c = DEFAULT_CREW.find(x => x.id === m.charId) || DEFAULT_CREW[0];
+        const el = document.createElement("div");
+        el.className = "feed-item";
+        el.onclick = () => {
+          state.selectedId = c.id;
+          state.bubbleText[c.id] = m.text;
+          saveState();
+          renderCharacters();
+          renderStaffInspector();
+        };
+        el.innerHTML = `
+          <div class="feed-avatar" style="background:${c.color}">${c.short.slice(0, 2).toUpperCase()}</div>
+          <div class="feed-body">
+            <div class="feed-top">
+              <div><span class="feed-name">${c.name}</span> <span class="feed-role-pill">${c.role}</span></div>
+              <span class="feed-time">${m.time}</span>
+            </div>
+            <div class="feed-text">${escapeHtml(m.text)}</div>
+          </div>
+        `;
+        list.appendChild(el);
+      });
+    }
+
+    function renderStaffInspector() {
+      const c = DEFAULT_CREW.find(x => x.id === state.selectedId) || DEFAULT_CREW[0];
+      const card = document.getElementById("staffCard");
+      const aiSel = document.getElementById("aiToolSelect");
+      aiSel.value = c.ai === "ChatGPT" ? "ChatGPT" : "Claude";
+
+      card.innerHTML = `
+        <div class="card-title">
+          <span>${c.name}</span>
+          <span class="badge gold">${c.group}</span>
+        </div>
+        <div class="kv">
+          <span>Peranan</span><span><strong>${c.role}</strong></span>
+          <span>Alat AI Utama</span><span><span class="badge">${c.ai}</span></span>
+          <span>App Fokus</span><span>${c.app}</span>
+          <span>Zon Semasa</span><span>${c.zone}</span>
+        </div>
+        <div class="row-flex">
+          <button class="primary" onclick="speakById('${c.id}')">Cakap Lagi</button>
+          <button onclick="moveToZone('${c.id}', 'pool-room')">Ke Bilik Pool</button>
+          <button onclick="moveToZone('${c.id}', 'swimming')">Ke Kolam</button>
+        </div>
+        <div class="app-links">
+          ${Object.entries(APP_URLS).map(([k, url]) => `<a class="app-link-btn" href="${url}" target="_blank" rel="noopener">${k}</a>`).join("")}
+        </div>
+      `;
+    }
+
+    window.speakById = (id) => {
+      const c = DEFAULT_CREW.find(x => x.id === id);
+      if (c) triggerCharacterSpeak(c);
+    };
+
+    window.moveToZone = (id, zone) => {
+      const presets = {
+        "pool-room": { x: 720, y: 360 },
+        "swimming": { x: 550, y: 455 }
+      };
+      if (presets[zone]) {
+        state.positions[id] = { ...presets[zone] };
+        pushFeed(id, zone === "pool-room" ? "Singgah main pool sekejap sambil susun idea!" : "Turun ke kolam renang tenangkan fikiran.");
+        saveState();
+        renderDesks();
+        renderCharacters();
+      }
+    };
+
+    function renderProjectsAndRevenue() {
+      const sel = document.getElementById("projectSelect");
+      sel.innerHTML = "";
+      state.projects.forEach((p) => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = `${p.title} (${p.stage})`;
+        if (p.id === state.activeProjectId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+
+      const activeProj = state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+      document.getElementById("activeProjectBanner").textContent = activeProj
+        ? `Projek Aktif: ${activeProj.title} • Tahap: ${activeProj.stage}`
+        : "Projek: —";
+
+      const projList = document.getElementById("projList");
+      projList.innerHTML = "";
+      const stages = ["Skrip & Storyboard", "Editing", "Ready Vault", "TikTok / YT"];
+      state.projects.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "list-row";
+        row.innerHTML = `
+          <div><strong>${escapeHtml(p.title)}</strong><div style="font-size:10.5px;color:var(--muted)">Tahap: ${p.stage}</div></div>
+          <button onclick="advanceStage('${p.id}')">Next →</button>
+        `;
+        projList.appendChild(row);
+      });
+      window.advanceStage = (id) => {
+        const pr = state.projects.find(x => x.id === id);
+        if (!pr) return;
+        const idx = stages.indexOf(pr.stage);
+        pr.stage = stages[(idx + 1) % stages.length];
+        saveState();
+        renderProjectsAndRevenue();
+      };
+
+      let cleared = 0, pending = 0;
+      const revList = document.getElementById("revList");
+      revList.innerHTML = "";
+      state.revenues.forEach((r) => {
+        const amt = Number(r.amount) || 0;
+        if (r.status === "Cleared") cleared += amt;
+        else pending += amt;
+
+        const row = document.createElement("div");
+        row.className = "list-row";
+        row.innerHTML = `
+          <div><strong>${r.platform}</strong> — RM ${amt.toFixed(2)}</div>
+          <button onclick="toggleRev('${r.id}')" style="color:${r.status === "Cleared" ? "#4ade80" : "#fbbf24"}">${r.status}</button>
+        `;
+        revList.appendChild(row);
+      });
+      window.toggleRev = (id) => {
+        const item = state.revenues.find(x => x.id === id);
+        if (!item) return;
+        item.status = item.status === "Cleared" ? "Pending" : "Cleared";
+        saveState();
+        renderProjectsAndRevenue();
+      };
+
+      document.getElementById("totalCleared").textContent = `RM ${cleared.toFixed(2)}`;
+      document.getElementById("totalPending").textContent = `RM ${pending.toFixed(2)}`;
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m]));
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".tab-content").forEach(t => t.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    // Toolbar actions
+    document.getElementById("projectSelect").addEventListener("change", (e) => {
+      state.activeProjectId = e.target.value;
+      saveState();
+      renderProjectsAndRevenue();
+    });
+
+    document.getElementById("zoneFilter").addEventListener("change", renderCharacters);
+
+    document.getElementById("btnResetLayout").addEventListener("click", () => {
+      state.positions = Object.fromEntries(DEFAULT_CREW.map(c => [c.id, { x: c.x, y: c.y }]));
+      saveState();
+      renderDesks();
+      renderCharacters();
+      pushFeed("luffy", "Susunan meja semua kru dah dikemaskan semula!");
+    });
+
+    document.getElementById("btnSaveLayout").addEventListener("click", () => {
+      saveState();
+      pushFeed("jinbe", "Posisi semua watak di pejabat telah disimpan.");
+    });
+
+    document.getElementById("btnPingCrew").addEventListener("click", () => {
+      const sample = DEFAULT_CREW.filter(c => c.id !== "luffy").sort(() => 0.5 - Math.random()).slice(0, 3);
+      sample.forEach(c => {
+        const line = c.lines[Math.floor(Math.random() * c.lines.length)];
+        state.bubbleText[c.id] = line;
+        pushFeed(c.id, line);
+      });
+      saveState();
+      renderCharacters();
+    });
+
+    document.getElementById("btnSendMsg").addEventListener("click", sendBossMessage);
+    document.getElementById("bossMsgInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendBossMessage();
+    });
+
+    function sendBossMessage() {
+      const inp = document.getElementById("bossMsgInput");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      state.bubbleText.luffy = txt;
+      pushFeed("luffy", txt);
+      inp.value = "";
+      saveState();
+      renderCharacters();
+    }
+
+    document.getElementById("btnGeneratePrompt").addEventListener("click", () => {
+      const c = DEFAULT_CREW.find(x => x.id === state.selectedId) || DEFAULT_CREW[0];
+      const p = state.projects.find(x => x.id === state.activeProjectId) || state.projects[0];
+      const tool = document.getElementById("aiToolSelect").value;
+      document.getElementById("promptOutput").value =
+        `[${tool}] Bertindak sebagai ${c.name} (${c.role}) dalam One Piece Editing Office HQ.\n` +
+        `Projek Aktif: "${p ? p.title : "Konten Harian"}" (Tahap: ${p ? p.stage : "Editing"}).\n` +
+        `Bantu saya sediakan hasil kerja spesifik untuk peranan ${c.role} dengan gaya kemas, jelas, dan sedia digunakan di ${c.app}.`;
+    });
+
+    document.getElementById("btnCopyPrompt").addEventListener("click", () => {
+      const ta = document.getElementById("promptOutput");
+      ta.select();
+      document.execCommand("copy");
+    });
+
+    document.getElementById("btnAddRev").addEventListener("click", () => {
+      const platform = document.getElementById("revPlatform").value;
+      const amount = parseFloat(document.getElementById("revAmount").value);
+      const status = document.getElementById("revStatus").value;
+      if (isNaN(amount) || amount <= 0) return;
+      state.revenues.unshift({ id: String(Date.now()), platform, amount, status });
+      document.getElementById("revAmount").value = "";
+      saveState();
+      renderProjectsAndRevenue();
+      pushFeed("nami", `Rekod ${platform} sebanyak RM ${amount.toFixed(2)} (${status}) telah ditambah!`);
+    });
+
+    document.getElementById("btnAddProj").addEventListener("click", () => {
+      const title = document.getElementById("newProjTitle").value.trim();
+      if (!title) return;
+      const newId = "p" + Date.now();
+      state.projects.unshift({ id: newId, title, stage: "Skrip & Storyboard" });
+      state.activeProjectId = newId;
+      document.getElementById("newProjTitle").value = "";
+      saveState();
+      renderProjectsAndRevenue();
+      pushFeed("luffy", `Projek baharu dilancarkan: "${title}"!`);
+    });
+
+    // Auto work toggle
+    const autoBtn = document.getElementById("btnAutoTick");
+    function updateAutoBtn() {
+      autoBtn.textContent = `Auto Work: ${state.autoWork ? "ON" : "OFF"}`;
+    }
+    updateAutoBtn();
+    autoBtn.addEventListener("click", () => {
+      state.autoWork = !state.autoWork;
+      updateAutoBtn();
+      saveState();
+    });
+
+    setInterval(() => {
+      if (!state.autoWork) return;
+      const c = DEFAULT_CREW[Math.floor(Math.random() * DEFAULT_CREW.length)];
+      const line = c.lines[Math.floor(Math.random() * c.lines.length)];
+      state.bubbleText[c.id] = line;
+      pushFeed(c.id, line);
+      renderCharacters();
+    }, 14000);
+
+    // Initial Render
+    renderDesks();
+    renderCharacters();
+    renderFeed();
+    renderStaffInspector();
+    renderProjectsAndRevenue();
+  </script>
+</body>
+</html>
